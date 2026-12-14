@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" role="img" aria-label="BuildBox: a blocky builder next to a brick tower with stairs">
+  <defs>
+    <linearGradient id="bs" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3f8fe8"/><stop offset="1" stop-color="#bfe0f5"/></linearGradient>
+    <pattern id="br" width="40" height="20" patternUnits="userSpaceOnUse"><rect width="40" height="20" fill="#cdbfae"/><rect x="1" y="1" width="18" height="8" fill="#b0513c"/><rect x="21" y="1" width="18" height="8" fill="#a84a37"/><rect x="-9" y="11" width="18" height="8" fill="#a84a37"/><rect x="11" y="11" width="18" height="8" fill="#b0513c"/><rect x="31" y="11" width="18" height="8" fill="#a84a37"/></pattern>
+    <pattern id="wd" width="40" height="20" patternUnits="userSpaceOnUse"><rect width="40" height="20" fill="#b07d46"/><path d="M0 1h40M0 11h40" stroke="#6b4423" stroke-width="2"/></pattern>
+  </defs>
+  <rect width="640" height="360" fill="url(#bs)"/>
+  <rect y="250" width="640" height="110" fill="#5fa046"/>
+  <path d="M0 250h640" stroke="#4a8a36" stroke-width="3"/>
+  <g fill="#2f7d3a"><path d="M40 250l30-90 30 90z"/><path d="M570 250l26-80 26 80z"/></g>
+  <rect x="318" y="100" width="12" height="150" fill="#b0513c"/>
+  <rect x="260" y="130" width="130" height="120" fill="url(#br)" stroke="#7b3a2c" stroke-width="3"/>
+  <rect x="250" y="118" width="150" height="14" fill="#8795a6" stroke="#5b6674" stroke-width="2"/>
+  <path d="M400 250v-30h25v-30h25v-30h25v-30h25v120z" fill="url(#wd)" stroke="#6b4423" stroke-width="2" transform="translate(0,0)"/>
+  <path d="M260 132l65-60 65 60z" fill="#8795a6" stroke="#5b6674" stroke-width="3"/>
+  <rect x="150" y="150" width="60" height="100" fill="url(#wd)" stroke="#6b4423" stroke-width="3"/>
+  <g transform="translate(95,175)"><rect x="8" y="46" width="12" height="30" fill="#264653"/><rect x="24" y="46" width="12" height="30" fill="#264653"/><rect x="2" y="12" width="40" height="38" fill="#2a9d8f"/><rect x="10" y="-14" width="24" height="24" fill="#f2c9a0"/><rect x="8" y="-20" width="28" height="9" fill="#3a2a1a"/><rect x="40" y="18" width="34" height="9" fill="#222"/></g>
+  <g transform="translate(500,185) scale(-1,1)"><rect x="8" y="46" width="12" height="30" fill="#5a3a2a"/><rect x="24" y="46" width="12" height="30" fill="#5a3a2a"/><rect x="2" y="12" width="40" height="38" fill="#e76f51"/><rect x="10" y="-14" width="24" height="24" fill="#f2c9a0"/><rect x="8" y="-20" width="28" height="9" fill="#3a2a1a"/><rect x="40" y="18" width="34" height="9" fill="#222"/></g>
+  <path d="M215 205H455" stroke="#ffe27a" stroke-width="3" stroke-dasharray="14 8" opacity=".9"/>
+  <text x="320" y="48" text-anchor="middle" font-family="Arial Black,Arial" font-weight="900" font-style="italic" font-size="54" fill="#fff" stroke="#12203a" stroke-width="3" paint-order="stroke" letter-spacing="4">BUILDBOX</text>
+</svg>

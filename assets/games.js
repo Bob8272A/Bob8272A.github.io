@@ -7,7 +7,8 @@
 // ---------------------------------------------------------------
 const GENRES = ['Action', 'Arcade', 'Puzzle', 'Racing', 'Shooter', 'Skill', 'Sports', 'Strategy'];
 const GAMES = [
-  { slug: 'interstate-weave', href: 'interstate-weave.html', title: 'Interstate Weave', genre: 'Racing', blurb: 'Weave through highway traffic, cut up rush hour and outrun the police.', img: 'assets/interstate-weave.svg', badge: 'Featured' },
+  { slug: 'buildbox', href: 'games/buildbox/index.html', title: 'BuildBox', genre: 'Action', blurb: 'Build walls, ramps and towers with unlimited materials, or 1v1 a friend in a box fight.', img: 'assets/buildbox.svg', badge: 'Featured' },
+  { slug: 'interstate-weave', href: 'interstate-weave.html', title: 'Interstate Weave', genre: 'Racing', blurb: 'Weave through highway traffic, cut up rush hour and outrun the police.', img: 'assets/interstate-weave.svg' },
 
   { slug: 'lane-dash', title: 'Lane Dash', genre: 'Racing', blurb: 'Dodge traffic at rising speed with nitro boosts, shields and close-call combos.', bg: ['#1f4d36', '#11171e'],
     art: '<rect x="40" width="80" height="90" fill="#1b222b"/><path d="M66 0v90M93 0v90" stroke="#69747e" stroke-width="2" stroke-dasharray="10 8"/><rect x="72" y="50" width="16" height="28" rx="4" fill="#f3f2ec"/><rect x="46" y="12" width="16" height="28" rx="4" fill="#e2362c"/><rect x="98" y="26" width="16" height="28" rx="4" fill="#4fc3f7"/>',

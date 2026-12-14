@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BuildBox – 3D Freebuild Sandbox</title>
+<meta name="description" content="A free, in-browser third-person building sandbox. Build walls, floors, stairs and roofs with unlimited materials.">
+<style>
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;overflow:hidden;background:#9fd3f5;font-family:"Segoe UI",system-ui,sans-serif;color:#fff;user-select:none}
+  canvas{display:block}
+  #crosshair{position:fixed;left:50%;top:50%;width:18px;height:18px;margin:-9px 0 0 -9px;pointer-events:none}
+  #crosshair:before,#crosshair:after{content:"";position:absolute;background:#fff;box-shadow:0 0 3px #000}
+  #crosshair:before{left:8px;top:0;width:2px;height:18px;clip-path:polygon(0 0,100% 0,100% 35%,0 35%,0 65%,100% 65%,100% 100%,0 100%)}
+  #crosshair:after{top:8px;left:0;height:2px;width:18px;clip-path:polygon(0 0,35% 0,35% 100%,0 100%,65% 0,100% 0,100% 100%,65% 100%)}
+  #hotbar{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);display:flex;gap:8px;align-items:flex-end}
+  .slot{width:68px;height:68px;border-radius:10px;background:rgba(15,25,45,.62);border:2px solid rgba(255,255,255,.25);display:flex;flex-direction:column;align-items:center;justify-content:center;position:relative;transition:transform .08s,border-color .08s}
+  .slot svg{width:36px;height:36px}
+  .slot b{position:absolute;top:3px;left:6px;font-size:12px;opacity:.85}
+  .slot span{font-size:11px;opacity:.8;margin-top:2px}
+  .slot.sel{border-color:#ffd23f;transform:translateY(-8px) scale(1.08);background:rgba(40,60,110,.8)}
+  #mats{position:fixed;left:18px;bottom:18px;display:flex;gap:8px}
+  .mat{width:52px;height:52px;border-radius:10px;border:2px solid rgba(255,255,255,.25);position:relative;background-size:cover}
+  .mat b{position:absolute;top:2px;left:5px;font-size:12px;text-shadow:0 0 3px #000}
+  .mat.sel{border-color:#ffd23f;transform:scale(1.1)}
+  #info{position:fixed;right:14px;top:12px;font-size:13px;text-align:right;text-shadow:0 1px 3px #000;opacity:.9;pointer-events:none}
+  #hint{position:fixed;left:14px;top:12px;font-size:13px;text-shadow:0 1px 3px #000;opacity:.85;pointer-events:none}
+  #overlay{position:fixed;inset:0;background:rgba(10,20,40,.72);display:flex;align-items:center;justify-content:center;backdrop-filter:blur(3px)}
+  #overlay.hidden{display:none}
+  .card{background:rgba(20,32,58,.92);border:1px solid rgba(255,255,255,.2);border-radius:16px;padding:28px 36px;max-width:640px;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.5)}
+  .card h1{margin:0 0 4px;font-size:46px;letter-spacing:4px;font-style:italic;background:linear-gradient(#fff,#7fc4ff);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .card p.sub{margin:0 0 18px;opacity:.75}
+  .keys{display:grid;grid-template-columns:1fr 1fr;gap:6px 28px;text-align:left;margin:0 auto 20px;font-size:14px}
+  kbd{background:#fff;color:#12203a;border-radius:5px;padding:1px 7px;font-weight:700;font-size:12px;margin-right:6px;display:inline-block;min-width:22px;text-align:center}
+  .play{display:inline-block;background:#ffd23f;color:#1a1a1a;font-weight:800;font-size:20px;padding:12px 44px;border-radius:10px;letter-spacing:1px}
+  .small{margin-top:16px;font-size:12px;opacity:.6}
+  button.clear{margin-top:12px;background:transparent;border:1px solid rgba(255,255,255,.35);color:#fff;border-radius:8px;padding:6px 14px;cursor:pointer;font-size:13px}
+  button.clear:hover{background:rgba(255,80,80,.35)}
+  #toast{position:fixed;left:50%;top:14%;transform:translateX(-50%);background:rgba(0,0,0,.6);padding:8px 16px;border-radius:8px;opacity:0;transition:opacity .25s;pointer-events:none}
+  #vs{display:none}
+  #score{position:fixed;top:12px;left:50%;transform:translateX(-50%);background:rgba(15,25,45,.7);padding:6px 20px;border-radius:10px;font-weight:800;letter-spacing:2px;font-size:18px}
+  #hp{position:fixed;left:18px;bottom:84px;width:240px;height:22px;background:rgba(0,0,0,.55);border-radius:6px;overflow:hidden;border:2px solid rgba(255,255,255,.3)}
+  #hpFill{height:100%;background:linear-gradient(#6ee26e,#2fa84f);width:100%;transition:width .15s}
+  #hpText{position:absolute;inset:0;text-align:center;font-weight:800;font-size:14px;line-height:18px;text-shadow:0 1px 2px #000}
+  #hitm{position:fixed;left:50%;top:50%;width:26px;height:26px;margin:-13px 0 0 -13px;opacity:0;pointer-events:none;border:3px solid #ff4d4d;transform:rotate(45deg);border-radius:4px}
+  #flash{position:fixed;inset:0;background:radial-gradient(transparent 40%,rgba(255,0,0,.6));opacity:0;pointer-events:none;transition:opacity .15s}
+  #banner{position:fixed;left:50%;top:32%;transform:translateX(-50%);font-size:84px;font-weight:900;font-style:italic;letter-spacing:6px;text-shadow:0 4px 20px #000;opacity:0;pointer-events:none;transition:opacity .3s}
+  .row{display:flex;gap:8px;justify-content:center;align-items:center;margin:8px 0}
+  .btn{background:#2a6df4;border:0;color:#fff;font-weight:700;border-radius:8px;padding:9px 16px;cursor:pointer;font-size:14px}
+  .btn:hover{filter:brightness(1.15)}
+  #joinCode{width:110px;padding:9px;border-radius:8px;border:2px solid rgba(255,255,255,.3);background:rgba(0,0,0,.35);color:#fff;font-size:15px;text-transform:uppercase;text-align:center;letter-spacing:3px;outline:none}
+  #status{min-height:22px;font-size:14px;margin:6px 0;color:#ffe27a}
+  .code{font-size:22px;font-weight:900;letter-spacing:4px;color:#fff;background:rgba(255,255,255,.15);padding:2px 10px;border-radius:6px}
+  #leaveBtn{display:none}
+</style>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script type="importmap">
+{"imports":{
+ "three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+ "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}
+</script>
+</head>
+<body>
+<div id="crosshair"></div>
+<div id="hint">Esc – menu &nbsp;·&nbsp; R – respawn</div>
+<div id="info"></div>
+<div id="vs"><div id="score">YOU 0 – 0 OPP</div><div id="hp"><div id="hpFill"></div><div id="hpText">100</div></div></div>
+<div id="hitm"></div><div id="flash"></div><div id="banner"></div>
+<div id="toast"></div>
+
+<div id="mats">
+  <div class="mat" data-m="0"><b>1</b></div>
+  <div class="mat" data-m="1"><b>2</b></div>
+  <div class="mat" data-m="2"><b>3</b></div>
+</div>
+
+<div id="hotbar">
+  <div class="slot" data-mode="gun" id="gunSlot" style="display:none"><b>Z</b>
+    <svg viewBox="0 0 36 36"><path d="M4 14 H28 V20 H16 L14 28 H8 L10 20 H4Z" fill="#ffd23f" stroke="#fff" stroke-width="2" stroke-linejoin="round"/></svg><span>Gun</span></div>
+  <div class="slot" data-mode="pickaxe"><b>E</b>
+    <svg viewBox="0 0 36 36"><path d="M6 12 Q18 2 30 12" stroke="#cfd8e3" stroke-width="4" fill="none" stroke-linecap="round"/><path d="M18 8 L18 32" stroke="#c28a4a" stroke-width="4" stroke-linecap="round"/></svg><span>Pickaxe</span></div>
+  <div class="slot" data-mode="wall"><b>Q</b>
+    <svg viewBox="0 0 36 36"><rect x="6" y="4" width="24" height="28" rx="2" fill="#7fb6ff" stroke="#fff" stroke-width="2"/></svg><span>Wall</span></div>
+  <div class="slot" data-mode="floor"><b>F</b>
+    <svg viewBox="0 0 36 36"><path d="M4 22 L18 14 L32 22 L18 30Z" fill="#7fb6ff" stroke="#fff" stroke-width="2" stroke-linejoin="round"/></svg><span>Floor</span></div>
+  <div class="slot" data-mode="stairs"><b>C</b>
+    <svg viewBox="0 0 36 36"><path d="M4 30 H12 V22 H20 V14 H28 V6 H32 V30Z" fill="#7fb6ff" stroke="#fff" stroke-width="2" stroke-linejoin="round"/></svg><span>Stairs</span></div>
+  <div class="slot" data-mode="roof"><b>V</b>
+    <svg viewBox="0 0 36 36"><path d="M18 5 L33 28 H3Z" fill="#7fb6ff" stroke="#fff" stroke-width="2" stroke-linejoin="round"/></svg><span>Roof</span></div>
+</div>
+
+<div id="overlay">
+  <div class="card">
+    <h1>BUILDBOX</h1>
+    <p class="sub">Unlimited-materials 3D freebuild sandbox</p>
+    <div class="keys">
+      <div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Move</div>
+      <div><kbd>Space</kbd> Jump</div>
+      <div><kbd>Shift</kbd> Sprint</div>
+      <div><kbd>Mouse</kbd> Look around</div>
+      <div><kbd>Q</kbd> Wall &nbsp; <kbd>F</kbd> Floor</div>
+      <div><kbd>C</kbd> Stairs &nbsp; <kbd>V</kbd> Roof</div>
+      <div><kbd>E</kbd> Pickaxe &nbsp; <kbd>Z</kbd> Gun (1v1)</div>
+      <div><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> Wood / Brick / Metal</div>
+      <div><kbd>Left click</kbd> Place / Swing pickaxe</div>
+      <div><kbd>Right click</kbd> Break piece (build mode)</div>
+    </div>
+    <div class="row"><button class="btn" id="playBtn" style="background:#ffd23f;color:#1a1a1a;font-size:20px;padding:12px 40px">PLAY SOLO</button></div>
+    <div class="row"><button class="btn" id="hostBtn">Host 1v1 Box Fight</button>
+      <input id="joinCode" maxlength="5" placeholder="CODE"><button class="btn" id="joinBtn">Join</button></div>
+    <div id="status"></div>
+    <div class="row"><button class="clear" id="leaveBtn">Leave match</button><button class="clear" id="clearBtn">Clear all builds</button></div>
+    <div class="small" style="margin-top:6px">1v1: first to 5 eliminations. Direct peer-to-peer link (no server).</div>
+    <div class="small">Builds are saved in your browser. Desktop keyboard + mouse. Unofficial fan project – not affiliated with or endorsed by Epic Games.</div>
+  </div>
+</div>
+<script type="module" src="game.js"></script>
+</body>
+</html>
