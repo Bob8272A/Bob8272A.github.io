@@ -16,26 +16,26 @@
   #toast{position:fixed;left:50%;top:14%;transform:translateX(-50%);background:rgba(0,0,0,.6);padding:8px 16px;border-radius:8px;opacity:0;transition:opacity .25s;pointer-events:none;font-weight:600}
 
   /* ---- Fortnite-style HUD ---- */
-  #hotbar{position:fixed;right:22px;bottom:20px;display:flex;gap:6px;align-items:flex-end}
-  .slot{width:74px;height:74px;background:rgba(18,34,70,.72);border:2px solid rgba(255,255,255,.28);position:relative;display:flex;align-items:center;justify-content:center;transform:skewX(-6deg);transition:.08s}
+  #hotbar{position:fixed;right:16px;bottom:14px;display:flex;gap:6px;align-items:flex-end}
+  .slot{width:56px;height:56px;background:rgba(18,34,70,.72);border:2px solid rgba(255,255,255,.28);position:relative;display:flex;align-items:center;justify-content:center;transform:skewX(-6deg);transition:.08s}
   .slot>*{transform:skewX(6deg)}
-  .slot svg{width:44px;height:44px}
+  .slot svg{width:32px;height:32px}
   .slot b{position:absolute;top:2px;left:6px;font-size:13px;font-style:italic}
-  .slot span{position:absolute;bottom:2px;left:0;right:0;text-align:center;font-size:10px;opacity:.85;text-transform:uppercase;letter-spacing:.5px}
+  .slot span{position:absolute;bottom:1px;left:0;right:0;text-align:center;font-size:8px;opacity:.85;text-transform:uppercase;letter-spacing:.5px}
   .slot.sel{background:rgba(255,210,63,.9);border-color:#fff;color:#1a1a1a;transform:skewX(-6deg) translateY(-6px) scale(1.06)}
   .slot.sel svg *{stroke:#1a1a1a}
-  #bars{position:fixed;left:22px;bottom:22px;width:300px;transform:skewX(-8deg)}
-  .bar{height:20px;background:rgba(0,0,0,.55);border:2px solid rgba(255,255,255,.3);margin-top:4px;position:relative;overflow:hidden}
+  #bars{position:fixed;left:18px;bottom:16px;width:170px}
+  .bar{height:9px;background:rgba(0,0,0,.55);border:2px solid rgba(255,255,255,.3);margin-top:4px;position:relative;overflow:hidden}
   .bar i{display:block;height:100%;transition:width .12s}
   #shFill{background:linear-gradient(#69b7ff,#2a79e6)}
   #hpFill{background:linear-gradient(#8bf08b,#2fa84f)}
-  .bar em{position:absolute;right:8px;top:0;line-height:16px;font-size:13px;font-weight:800;font-style:italic;text-shadow:0 1px 2px #000}
-  #mats{position:fixed;right:22px;bottom:110px;display:flex;gap:6px}
-  .mat{width:60px;height:46px;border:2px solid rgba(255,255,255,.3);background-size:cover;position:relative;opacity:.65;transform:skewX(-6deg)}
+  .bar em{position:absolute;right:4px;top:-1px;line-height:9px;font-size:8px;font-weight:800;font-style:italic;text-shadow:0 1px 2px #000}
+  #mats{position:fixed;right:16px;bottom:78px;display:flex;gap:6px}
+  .mat{width:44px;height:34px;border:2px solid rgba(255,255,255,.3);background-size:cover;position:relative;opacity:.65;transform:skewX(-6deg)}
   .mat.sel{opacity:1;border-color:#ffd23f;box-shadow:0 0 12px #ffd23f}
   .mat b{position:absolute;top:1px;left:4px;font-size:12px;text-shadow:0 0 3px #000}
   .mat span{position:absolute;bottom:1px;right:4px;font-size:12px;font-weight:800;text-shadow:0 0 3px #000}
-  #ammo{position:fixed;right:24px;bottom:178px;font-size:34px;font-weight:900;font-style:italic;text-shadow:0 2px 6px #000;display:none}
+  #ammo{position:fixed;right:20px;bottom:120px;font-size:28px;font-weight:900;font-style:italic;text-shadow:0 2px 6px #000;display:none}
   #ammo small{font-size:18px;opacity:.7}
   #vs{display:none}
   #score{position:fixed;top:12px;left:50%;transform:translateX(-50%);background:rgba(15,25,45,.7);padding:6px 20px;font-weight:800;letter-spacing:2px;font-size:18px;font-style:italic}

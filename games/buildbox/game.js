@@ -42,7 +42,7 @@ function loadBinds() {
 }
 const binds = loadBinds();
 const saveBinds = () => { try { localStorage.setItem('buildbox-binds', JSON.stringify(binds)); } catch (e) {} };
-const settings = Object.assign({ sens: 1, fov: 80, quality: 'high', invertY: false, autoSprint: false },
+const settings = Object.assign({ sens: 1, fov: 96, quality: 'high', invertY: false, autoSprint: false },
   (() => { try { return JSON.parse(localStorage.getItem('buildbox-settings')) || {}; } catch (e) { return {}; } })());
 const saveSettings = () => { try { localStorage.setItem('buildbox-settings', JSON.stringify(settings)); } catch (e) {} };
 
@@ -294,12 +294,28 @@ function mergeBoxList(boxes) {
   });
   return mergeGeometries(gs);
 }
-function rampGeo(rot) {
-  const sh = new THREE.Shape(); sh.moveTo(0, 0); sh.lineTo(W, HH); sh.lineTo(W, HH - 0.35); sh.lineTo(0, -0.35); sh.closePath();
-  const g = new THREE.ExtrudeGeometry(sh, { depth: W, bevelEnabled: false });
+function rampPart(rot, thick, z0, len) {
+  const sh = new THREE.Shape(); sh.moveTo(0, 0); sh.lineTo(W, HH); sh.lineTo(W, HH - thick); sh.lineTo(0, -thick); sh.closePath();
+  const g = new THREE.ExtrudeGeometry(sh, { depth: len, bevelEnabled: false });
+  g.translate(0, 0, z0);
   g.rotateY(-Math.PI / 2); g.translate(W, 0, 0);
   g.translate(-W / 2, 0, -W / 2); g.rotateY(rot * Math.PI / 2); g.translate(W / 2, 0, W / 2);
   return g;
+}
+function rampGeo(rot) { // planked slab + two chunky side rails
+  const bt = 0.32;
+  return mergeGeometries([rampPart(rot, 0.22, 0, W), rampPart(rot, 0.6, 0, bt), rampPart(rot, 0.6, W - bt, bt)]);
+}
+function frameBoxes(kind, v) { // visual only: panel + chunky perimeter beams
+  const bt = 0.3, B = [];
+  if (kind === 'wall') {
+    const h = HH - 0.01, t = 0.07, bw = 0.17;
+    if (v === 'x') B.push([0, 0, -t, W, h, t], [0, 0, -bw, W, bt, bw], [0, h - bt, -bw, W, h, bw], [0, 0, -bw, bt, h, bw], [W - bt, 0, -bw, W, h, bw]);
+    else B.push([-t, 0, 0, t, h, W], [-bw, 0, 0, bw, bt, W], [-bw, h - bt, 0, bw, h, W], [-bw, 0, 0, bw, h, bt], [-bw, 0, W - bt, bw, h, W]);
+  } else if (kind === 'floor') {
+    B.push([0, -0.14, 0, W, 0, W], [0, -0.36, 0, W, 0.03, bt], [0, -0.36, W - bt, W, 0.03, W], [0, -0.36, 0, bt, 0.03, W], [W - bt, -0.36, 0, W, 0.03, W]);
+  }
+  return B;
 }
 function pyramidGeo() {
   const rise = 2.6, c = [[0, 0, 0], [W, 0, 0], [W, 0, W], [0, 0, W]], ap = [W / 2, rise, W / 2], pos = [];
@@ -317,6 +333,7 @@ function getGeo(kind, v, mask = FULL) {
   if (!full) boxes = clipBoxes(boxes, kind, v, mask);
   if (full && kind === 'stairs') geo = rampGeo(v);
   else if (full && kind === 'roof') geo = pyramidGeo();
+  else if (full && (kind === 'wall' || kind === 'floor')) geo = mergeBoxList(frameBoxes(kind, v));
   else geo = mergeBoxList(boxes);
   projUV(geo);
   const res = { geo, boxes };
@@ -327,7 +344,8 @@ function getGeo(kind, v, mask = FULL) {
 /* =====================================================================
    PIECES
    ===================================================================== */
-const pieces = new Map(), meshList = [], cellIndex = new Map();
+const pieces = new Map(), meshList = [], cellIndex = new Map(), building = [];
+const buildMat = new THREE.MeshStandardMaterial({ color: 0x66b2ff, emissive: 0x1a4a99, emissiveIntensity: 0.6, transparent: true, opacity: 0.62, roughness: 0.4 });
 const keyOf = d => d.kind === 'wall' ? `w${d.orient},${d.i},${d.k},${d.j}` : d.kind === 'floor' ? `f,${d.i},${d.k},${d.j}` : `t,${d.i},${d.k},${d.j}`;
 const variant = d => d.kind === 'wall' ? d.orient : d.rot || 0;
 const cellKey = (x, z) => x + ',' + z;
@@ -336,7 +354,7 @@ function setStage(p) {
   const r = p.hp / p.maxHp, st = r > 0.66 ? 0 : r > 0.33 ? 1 : 2;
   p.mesh.material = matSets[p.d.mat][st];
 }
-function placePiece(d, remoteOrigin = false) {
+function placePiece(d, remoteOrigin = false, instant = false) {
   d = { ...d, m: d.m ?? FULL };
   const key = keyOf(d);
   if (pieces.has(key)) return false;
@@ -354,6 +372,7 @@ function placePiece(d, remoteOrigin = false) {
   const piece = { d, key, mesh, boxes: wb, cells, hp: PIECE_HP[d.mat], maxHp: PIECE_HP[d.mat] };
   cells.forEach(c => { if (!cellIndex.has(c)) cellIndex.set(c, new Set()); cellIndex.get(c).add(piece); });
   pieces.set(key, piece); meshList.push(mesh);
+  if (!instant) { mesh.material = buildMat; building.push({ piece, t: 0.4 }); }
   if (!remoteOrigin) { net.send({ t: 'p', d }); sfx(260, 120, 0.09, 'square'); scheduleSave(); }
   return true;
 }
@@ -381,7 +400,7 @@ function damagePiece(p, dmg, remoteOrigin = false, hpOverride) {
 function applyMask(p, mask, remoteOrigin = false) {
   if (mask === 0) { removePiece(p.key, remoteOrigin); return; }
   const d = { ...p.d, m: mask }, hp = p.hp, key = p.key;
-  destroyPiece(key); placePiece(d, true);
+  destroyPiece(key); placePiece(d, true, true);
   const np = pieces.get(key); if (np) { np.hp = hp; setStage(np); }
   if (!remoteOrigin) { net.send({ t: 'e', key, m: mask }); scheduleSave(); }
   sfx(420, 300, 0.06, 'triangle');
@@ -392,7 +411,7 @@ function clearAll() { pieces.forEach(p => scene.remove(p.mesh)); pieces.clear();
 let saveT = 0;
 function scheduleSave() { if (versus) return; clearTimeout(saveT); saveT = setTimeout(saveNow, 400); }
 function saveNow() { if (versus) return; try { localStorage.setItem('buildbox-v2', JSON.stringify([...pieces.values()].map(p => p.d))); } catch (e) {} }
-function loadSolo() { try { (JSON.parse(localStorage.getItem('buildbox-v2')) || []).forEach(d => placePiece(d, true)); } catch (e) {} }
+function loadSolo() { try { (JSON.parse(localStorage.getItem('buildbox-v2')) || []).forEach(d => placePiece(d, true, true)); } catch (e) {} }
 
 /* =====================================================================
    AUDIO + EFFECTS
@@ -477,7 +496,7 @@ const down = new Set();
 let locked = false, fallbackLock = false, yaw = 0, pitch = -0.15;
 let mode = 'combat', slot = 'pickaxe', piece = 'wall', matIdx = 0, rotOff = 0;
 const P = { x: 0, y: 0, z: 8, vx: 0, vz: 0, vy: 0, ground: true, hp: 100, sh: 100, dead: false, deadT: 0 };
-let charYaw = 0, camDist = 3.6, camDistT = 3.6, act = 0, roundOver = false, Hcur = STAND_H, firePress = false;
+let charYaw = 0, camDist = 2.5, camDistT = 2.5, act = 0, roundOver = false, Hcur = STAND_H, firePress = false;
 let versus = false, isHost = false, myScore = 0, oppScore = 0;
 const WIN = 5;
 const lookDir = new THREE.Vector3(), rightV = new THREE.Vector3();
@@ -822,7 +841,7 @@ function newRound() {
    VERSUS + NETWORK
    ===================================================================== */
 function buildArena() {
-  const P_ = (d, m = FULL) => placePiece({ m, mat: 2, ...d }, true);
+  const P_ = (d, m = FULL) => placePiece({ m, mat: 2, ...d }, true, true);
   for (let k = 0; k < 2; k++) for (let t = -2; t < 2; t++) {
     P_({ kind: 'wall', orient: 'x', i: t, k, j: -2 }); P_({ kind: 'wall', orient: 'x', i: t, k, j: 2 });
     P_({ kind: 'wall', orient: 'z', i: -2, k, j: t }); P_({ kind: 'wall', orient: 'z', i: 2, k, j: t });
@@ -973,13 +992,13 @@ function frame(now) {
   if (reloadT > 0) { reloadT -= dt; if (reloadT <= 0) { reloadT = 0; ammo[slot] = WEAPONS[slot]?.mag ?? 0; updateAmmo(); } }
 
   // camera
-  camDistT = aimingNow ? 1.5 : Hcur === CROUCH_H ? 3.2 : 3.6; camDist += (camDistT - camDist) * Math.min(1, dt * 12);
+  camDistT = aimingNow ? 1.3 : Hcur === CROUCH_H ? 2.2 : 2.5; camDist += (camDistT - camDist) * Math.min(1, dt * 12);
   const fovT = aimingNow ? 58 : settings.fov + (P.sprinting ? 6 : 0);
   if (Math.abs(camera.fov - fovT) > 0.05) { camera.fov += (fovT - camera.fov) * Math.min(1, dt * 10); camera.updateProjectionMatrix(); }
   lookDir.set(-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch));
   rightV.set(Math.cos(yaw), 0, -Math.sin(yaw));
-  const head = new THREE.Vector3(P.x, P.y + (Hcur === CROUCH_H ? 1.15 : 1.6), P.z);
-  const want = head.clone().addScaledVector(lookDir, -camDist).addScaledVector(rightV, aimingNow ? 0.5 : 0.75);
+  const head = new THREE.Vector3(P.x, P.y + (Hcur === CROUCH_H ? 1.1 : 1.55), P.z);
+  const want = head.clone().addScaledVector(lookDir, -camDist).addScaledVector(rightV, aimingNow ? 0.4 : 0.55);
   const toCam = want.clone().sub(head), dl = toCam.length(); toCam.normalize();
   raycaster.set(head, toCam); raycaster.far = dl;
   const ch = raycaster.intersectObjects(meshList, false);
@@ -1022,6 +1041,8 @@ function frame(now) {
     }
   }
   firePress = false;
+
+  for (let i = building.length - 1; i >= 0; i--) { const b = building[i]; b.t -= dt; if (b.t <= 0) { if (pieces.get(b.piece.key) === b.piece) setStage(b.piece); building.splice(i, 1); } }
 
   // fx
   for (let i = fx.length - 1; i >= 0; i--) {
