@@ -80,6 +80,41 @@
   .opt{display:flex;align-items:center;justify-content:space-between;padding:8px;gap:12px}
   .opt input[type=range]{width:240px}
   .opt select{background:#0c1830;color:#fff;border:1px solid #fff4;border-radius:6px;padding:5px}
+
+  /* ---- rework HUD ---- */
+  #crosshair{width:6px;height:6px;margin:-3px 0 0 -3px;border-radius:50%;background:#fff;box-shadow:0 0 0 1.5px rgba(0,0,0,.6)}
+  #crosshair[data-kind="pump"]{width:34px;height:34px;margin:-17px 0 0 -17px;background:none;border:2px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.5),inset 0 0 0 1px rgba(0,0,0,.5)}
+  #crosshair[data-kind="ar"],#crosshair[data-kind="smg"]{width:22px;height:22px;margin:-11px 0 0 -11px;border-radius:0;background:linear-gradient(#fff,#fff) center/2px 7px no-repeat,linear-gradient(#fff,#fff) center/7px 2px no-repeat;box-shadow:none;outline:none}
+  #crosshair[data-kind="build"]{width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:2px;background:none;border:2px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.5)}
+  #crosshair[data-kind="edit"]{width:8px;height:8px;margin:-4px 0 0 -4px;background:#ffd23f}
+  #buildbar{position:fixed;right:16px;bottom:96px;display:flex;gap:4px;opacity:.55;transition:opacity .1s}
+  #buildbar.active{opacity:1}
+  .slot.small{width:46px;height:46px}
+  .slot.small svg{width:26px;height:26px}
+  .slot.pre::after{content:"";position:absolute;right:3px;top:3px;width:7px;height:7px;border-radius:50%;background:#ffd23f}
+  .slot.empty{opacity:.35}
+  .slot i{position:absolute;right:5px;top:2px;font-size:10px;font-style:normal;font-weight:800}
+  #hotbar{right:16px;bottom:14px}
+  #mats{right:16px;bottom:150px}
+  .mat b{font-size:10px}
+  #ammo{bottom:200px}
+  #bhp{position:fixed;left:50%;top:calc(50% + 28px);transform:translateX(-50%);width:120px;height:14px;background:rgba(0,0,0,.55);border:1px solid rgba(255,255,255,.5);display:none;pointer-events:none}
+  #bhp i{display:block;height:100%;background:linear-gradient(#fff,#b9c6d6)}
+  #bhp span{position:absolute;inset:0;text-align:center;font-size:10px;line-height:12px;font-weight:800;color:#12203a;text-shadow:0 0 2px #fff}
+  #bars{width:230px}
+  .bar{height:16px}
+  .bar em{font-size:12px;line-height:14px;top:0}
+  .dmgnum{position:fixed;transform:translate(-50%,-50%);font-weight:900;font-size:20px;font-style:italic;pointer-events:none;color:#fff;text-shadow:0 2px 3px #000,0 0 2px #000;z-index:3}
+  .dmgnum[data-kind="head"]{color:#ffcf33;font-size:24px}
+  .dmgnum[data-kind="shield"]{color:#7cc7ff}
+  .dmgnum[data-kind="build"]{color:#d9dee6;font-size:15px}
+  .dmgnum[data-kind="mat"]{color:#9fe870;font-size:15px}
+  #hitm.head{border-color:#ffcf33}
+  .krow{display:grid;grid-template-columns:1fr 110px 110px 26px;gap:6px}
+  .krow.head span{font-size:11px;opacity:.6;text-align:center}
+  .kx{background:none;border:0;color:#fff8;cursor:pointer;font-size:16px}
+  .tabs{flex-wrap:wrap}
+  #ping{position:fixed;top:44px;left:50%;transform:translateX(-50%);font-size:12px;opacity:.8;text-shadow:0 1px 2px #000}
 </style>
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script type="importmap">
@@ -95,7 +130,7 @@
 <div id="toast"></div>
 <div id="editHint"></div>
 
-<div id="vs"><div id="score">YOU 0 – 0 OPP</div></div>
+<div id="vs"><div id="score">YOU 0 – 0 OPP</div><div id="ping"></div></div>
 <div id="hitm"></div><div id="flash"></div><div id="banner"></div>
 
 <div id="bars">
@@ -104,11 +139,13 @@
 </div>
 <div id="ammo"></div>
 <div id="mats">
-  <div class="mat" data-m="0"><b></b><span>999</span></div>
+  <div class="mat" data-m="0"><b>Wood</b><span>999</span></div>
   <div class="mat" data-m="1"><b></b><span>999</span></div>
   <div class="mat" data-m="2"><b></b><span>999</span></div>
 </div>
+<div id="buildbar"></div>
 <div id="hotbar"></div>
+<div id="bhp"><i></i><span></span></div>
 
 <div id="overlay">
   <div class="card">
@@ -128,11 +165,10 @@
 <div id="settings">
   <div class="card">
     <h2>SETTINGS</h2>
-    <div class="tabs"><div class="tab on" data-t="keys">Keybinds</div><div class="tab" data-t="game">Game &amp; Graphics</div></div>
-    <div id="tabKeys"></div>
-    <div id="tabGame" style="display:none"></div>
+    <div class="tabs" id="setTabs"></div>
+    <div id="setBody"></div>
     <div class="row" style="margin-top:14px"><button class="btn" id="resetKeys" style="background:#a33">Reset keybinds to default</button><button class="btn" id="closeSettings">Done</button></div>
-    <div class="small">Click a key, then press the new key (or Mouse 2–5). Left click or Esc cancels. Conflicting keys swap.</div>
+    <div class="small">Click a slot, then press the new key or mouse button (middle, right, Mouse 4/5). Left click or Esc cancels. A key already in use swaps over. Default layout: Q wall · F (or Mouse 4) floor · C ramp · V cone · E (or G) edit · T reset edit · H repair · R reload/rotate · X pickaxe · 1–5 weapons · F5/F6/F7 or right click change material.</div>
   </div>
 </div>
 <script type="module" src="game.js"></script>
