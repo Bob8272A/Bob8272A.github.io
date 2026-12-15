@@ -128,11 +128,17 @@ export function projUV(g) {
   g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
   return g;
 }
+const FRAME = 0.62;                                    // vertex tint for frame beams (darker than panels)
+function tint(g, c) {
+  const n = g.attributes.position.count, a = new Float32Array(n * 3).fill(c);
+  g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g;
+}
+// boxes: [x0,y0,z0,x1,y1,z1, tint?]
 function boxList(boxes) {
   return mergeGeometries(boxes.map(b => {
     const g = new THREE.BoxGeometry(b[3] - b[0], b[4] - b[1], b[5] - b[2]);
     g.translate((b[0] + b[3]) / 2, (b[1] + b[4]) / 2, (b[2] + b[5]) / 2);
-    return g.toNonIndexed();
+    return tint(g.toNonIndexed(), b[6] ?? 1);
   }));
 }
 // map (along, y, across) boxes to local xyz for a wall orientation
@@ -146,11 +152,11 @@ function wallParts(orient, mask) {
     if (!has(c, r)) continue;
     const a0 = c * s, a1 = a0 + s, y0 = r * h, y1 = Math.min(top, y0 + h), bt = WT / 2 + 0.03;
     if (mask !== 511) col.push(wallBox(orient, a0, y0, -WT / 2, a1, y1, WT / 2));
-    vis.push(wallBox(orient, a0, y0, -WT / 2 + 0.05, a1, y1, WT / 2 - 0.05));
-    if (!has(c - 1, r)) vis.push(wallBox(orient, a0, y0, -bt, a0 + BW, y1, bt));
-    if (!has(c + 1, r)) vis.push(wallBox(orient, a1 - BW, y0, -bt, a1, y1, bt));
-    if (!has(c, r - 1)) vis.push(wallBox(orient, a0, y0, -bt, a1, y0 + BW, bt));
-    if (!has(c, r + 1)) vis.push(wallBox(orient, a0, y1 - BW, -bt, a1, y1, bt));
+    vis.push([...wallBox(orient, a0, y0, -WT / 2 + 0.05, a1, y1, WT / 2 - 0.05), 1]);
+    if (!has(c - 1, r)) vis.push([...wallBox(orient, a0, y0, -bt, a0 + BW, y1, bt), FRAME]);
+    if (!has(c + 1, r)) vis.push([...wallBox(orient, a1 - BW, y0, -bt, a1, y1, bt), FRAME]);
+    if (!has(c, r - 1)) vis.push([...wallBox(orient, a0, y0, -bt, a1, y0 + BW, bt), FRAME]);
+    if (!has(c, r + 1)) vis.push([...wallBox(orient, a0, y1 - BW, -bt, a1, y1, bt), FRAME]);
   }
   return { geo: boxList(vis), colliders: col.map(b => ({ t: 'box', b })) };
 }
@@ -162,12 +168,12 @@ function floorParts(mask) {
     if (!has(c, r)) continue;
     const x0 = c * s, x1 = x0 + s, z0 = r * s, z1 = z0 + s;
     if (mask !== 15) col.push([x0, -FT, z0, x1, 0, z1]);
-    vis.push([x0, -FT + 0.04, z0, x1, 0, z1]);
+    vis.push([x0, -FT + 0.04, z0, x1, 0, z1, 1]);
     const yb = -FT - 0.1, yt = 0.03;
-    if (!has(c - 1, r)) vis.push([x0, yb, z0, x0 + BW, yt, z1]);
-    if (!has(c + 1, r)) vis.push([x1 - BW, yb, z0, x1, yt, z1]);
-    if (!has(c, r - 1)) vis.push([x0, yb, z0, x1, yt, z0 + BW]);
-    if (!has(c, r + 1)) vis.push([x0, yb, z1 - BW, x1, yt, z1]);
+    if (!has(c - 1, r)) vis.push([x0, yb, z0, x0 + BW, yt, z1, FRAME]);
+    if (!has(c + 1, r)) vis.push([x1 - BW, yb, z0, x1, yt, z1, FRAME]);
+    if (!has(c, r - 1)) vis.push([x0, yb, z0, x1, yt, z0 + BW, FRAME]);
+    if (!has(c, r + 1)) vis.push([x0, yb, z1 - BW, x1, yt, z1, FRAME]);
   }
   return { geo: boxList(vis), colliders: col.map(b => ({ t: 'box', b })) };
 }
@@ -184,7 +190,7 @@ function rampParts(code) {
   // x-range in the unrotated (+z) frame that ends up at [w0, w1] on the width axis
   const flip = dir === 1 || dir === 2;
   const xa = flip ? T - w1 : w0, xb = flip ? T - w0 : w1;
-  const g = mergeGeometries([rampSlab(xa, xb, RT), rampSlab(xa, xa + 0.3, 0.55), rampSlab(xb - 0.3, xb, 0.55)]);
+  const g = mergeGeometries([tint(rampSlab(xa, xb, RT), 1), tint(rampSlab(xa, xa + 0.3, 0.55), FRAME), tint(rampSlab(xb - 0.3, xb, 0.55), FRAME)]);
   g.translate(-T / 2, 0, -T / 2); g.rotateY(dir * Math.PI / 2); g.translate(T / 2, 0, T / 2);
   const wide = dir % 2 === 0 ? { x0: w0, x1: w1, z0: 0, z1: T } : { x0: 0, x1: T, z0: w0, z1: w1 };
   return { geo: g, colliders: [{ t: 'ramp', dir, th: RT, y0: 0, ox: 0, oz: 0, ...wide }] };
@@ -212,7 +218,7 @@ function coneParts(code) {
     }
   }
   tri(P(0, 0, 0), P(1, 0, 0), P(1, 1, 0), [0, -1, 0]); tri(P(0, 0, 0), P(1, 1, 0), P(0, 1, 0), [0, -1, 0]);
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals();
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals(); tint(g, 1);
   return { geo: g, colliders: [{ t: 'hf', fn, y0: 0, ox: 0, oz: 0, x0: 0, x1: T, z0: 0, z1: T }] };
 }
 
@@ -227,6 +233,10 @@ export function getShape(d) {
     else if (d.kind === 'stairs') r = rampParts(d.shape);
     else r = coneParts(d.shape);
     projUV(r.geo);
+    const pos = r.geo.attributes.position, f = new Float32Array(pos.count);
+    r.geo.computeBoundingBox(); const y0 = r.geo.boundingBox.min.y, hgt = Math.max(0.01, r.geo.boundingBox.max.y - y0);
+    for (let i = 0; i < pos.count; i++) f[i] = (pos.getY(i) - y0) / hgt;
+    r.geo.setAttribute('aFrac', new THREE.BufferAttribute(f, 1));
     cache.set(key, r);
   }
   return cache.get(key);
@@ -249,8 +259,8 @@ export function surfAt(c, x, z) {
 
 /* ------------------------------------------------------- edit tile quads */
 /** Four corners (local to piece origin) of each edit tile, inset a little, lifted off the surface. */
-export function tileQuads(d, side) {
-  const n = gridSize(d.kind), g = 0.06, out = [];
+export function tileQuads(d, side, g = 0.06) {
+  const n = gridSize(d.kind), out = [];
   if (d.kind === 'wall') {
     const s = T / 3, h = LV / 3, t = side * (WT / 2 + 0.06);
     for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) {
@@ -265,7 +275,7 @@ export function tileQuads(d, side) {
       : (u, v) => coneFn(d.shape)(u, v) + 0.08;
   const s = 1 / n;
   for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) {
-    const u0 = c * s + g / T, u1 = (c + 1) * s - g / T, v0 = r * s + g / T, v1 = (r + 1) * s - g / T;
+    const u0 = c * s + g / T, u1 = (c + 1) * s - g / T, v0 = r * s + g / T, v1 = (r + 1) * s - g / T;  // g = inset
     const pt = (u, v) => [u * T, hf(u, v), v * T];
     out.push([pt(u0, v0), pt(u1, v0), pt(u1, v1), pt(u0, v1)]);
   }
