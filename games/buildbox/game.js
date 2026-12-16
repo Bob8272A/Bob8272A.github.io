@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { CONFIG, ACTIONS, SETTINGS_SCHEMA } from './config.js';
 import { PieceRenderer, hologramMaterial } from './gfx/pieces.js';
 import { World, terrainHeight } from './gfx/world.js';
-import { Character, loadCharacterAsset } from './gfx/character.js';
+import { Hero as Character } from './gfx/hero.js';
 import { Effects } from './gfx/fx.js';
 import {
   T, LV, DIRS, keyOf, fullShape, isEdited, rampDir, gridSize, selectionFromShape, shapeFromSelection,
@@ -312,7 +312,6 @@ function tickDamageNumbers(dt) {
 /* =====================================================================
    CHARACTERS  (original stylised capsule people)
    ===================================================================== */
-loadCharacterAsset(manager);
 function makeChar(colors) { const c = new Character(colors); c.crouch = 1; return c; }
 function setHeld(ch, item) { ch.setItem(item); }
 /** Drive a character's animation from movement. vx/vz world velocity, yaw = facing. */
@@ -322,7 +321,7 @@ function animChar(ch, speed, dt, heightFrac, x = {}) {
   const forward = (vx * -Math.sin(fy) + vz * -Math.cos(fy)) / sp, strafe = (vx * Math.cos(fy) - vz * Math.sin(fy)) / sp;
   ch.update(dt, { speed, crouch: heightFrac, forward, strafe, grounded: x.grounded ?? true, vy: x.vy ?? 0, sliding: !!x.sliding, mantling: !!x.mantling, pitch: x.pitch ?? 0, dead: !!x.dead, firing: !!x.firing });
 }
-const me = makeChar({ main: 0x23b5a8, trim: 0xdfe4ea }); scene.add(me.g);
+const me = makeChar({ main: 0x1fa6c9, trim: 0xf3f3f3, pants: 0x2c3550, hair: 0x3b2416 }); scene.add(me.g);
 let remote = null;
 
 /* =====================================================================
@@ -335,7 +334,7 @@ let slot = 'pickaxe';            // 'pickaxe' | weapon id
 let lastWeapon = 'pickaxe', piece = 'wall', matIdx = 0, rotOff = 0, equipT = 0;
 const P = { x: 0, y: 0, z: 10, vx: 0, vz: 0, vy: 0, ground: true, groundPiece: null, hp: 100, sh: 100, dead: false, deadT: 0, fallTop: 0, sprinting: false };
 let Hcur = PL.height, slideT = 0, mantle = null, aimingNow = false;
-let menuOrbit = 0, hudHp = 100, hudSh = 100, stepT = 0, firingT = 0, lastActionT = 0, camLag = 0, charYaw = 0, camDist = CAM.distance, act = 0, roundOver = false, firePress = false, crouchPress = false;
+let recoilV = 0, menuOrbit = 0, hudHp = 100, hudSh = 100, stepT = 0, firingT = 0, lastActionT = 0, camLag = 0, charYaw = 0, camDist = CAM.distance, act = 0, roundOver = false, firePress = false, crouchPress = false;
 let versus = false, isHost = false, myScore = 0, oppScore = 0;
 let edit = null;
 const lookDir = new THREE.Vector3(), rightV = new THREE.Vector3();
@@ -356,7 +355,7 @@ function setMode(m) {
 }
 function setSlot(s) {
   if (s !== 'pickaxe' && !WEAPONS[s]) return;
-  if (s !== slot || mode !== 'combat') { equipT = BLD.equipTime; reloadT = 0; }
+  if (s !== slot || mode !== 'combat') { equipT = BLD.equipTime; reloadT = 0; act = 0; }   // swap is gated by equip time, not the old gun's cooldown
   slot = s; lastWeapon = s; setMode('combat');
 }
 function setPiece(k) { piece = k; if (mode !== 'build') setMode('build'); else { if (edit) closeEdit(); renderHotbar(); } updateGhost(); }
@@ -911,7 +910,7 @@ function fireGun() {
   sfx.shot(id); muzzleFlash(muzzle, id === 'pump'); fx.shell(muzzle.clone().addScaledVector(rightV, -0.15), rightV);
   shake = Math.max(shake, w.shake);
   netSend({ t: 'shot', w: id, a: muzzle.toArray(), b: ends.map(e => e.toArray()) });
-  firingT = 0.15; pitch += w.pellets > 1 ? 0.03 : 0.006;
+  firingT = 0.15; recoilV += w.kick ?? (w.pellets > 1 ? 0.045 : 0.012);
   if (ammo[id] <= 0) startReload();
 }
 const flash = new THREE.PointLight(0xffd27a, 0, 6); scene.add(flash);
@@ -1051,7 +1050,7 @@ function newRound(resetScore) {
 function startVersus(asHost) {
   saveNow(); versus = true; isHost = asHost; myId = asHost ? 'H' : 'G';
   clearAll(); buildArena(); resetMats(); myScore = oppScore = 0; roundOver = false;
-  remote = makeChar({ main: 0xe35a3c, trim: 0x55606d });
+  remote = makeChar({ main: 0xe2543a, trim: 0x22252b, pants: 0x3b3027, hair: 0x15151a, skin: 0xc68d63 });
   Object.assign(remote, { dead: false, target: new THREE.Vector3(), yaw: 0, sh: 100, hFrac: 1 }); scene.add(remote.g);
   net.snaps = []; net.rounds = +settings.roundsToWin; net.spawn = settings.spawnMode; spawnSeed = 0;
   if (asHost) { spawnSeed = 1 + Math.floor(Math.random() * 1e9); netSend({ t: 'cfg', rounds: net.rounds, spawn: net.spawn, seed: spawnSeed }); }
@@ -1248,7 +1247,13 @@ function step(dt, draw = true) {
   camDist += (camT - camDist) * (1 - Math.exp(-dt / (CAM.adsTime / 3)));
   const fovT = +settings.fov * (aimingNow ? CAM.adsFovMultiplier : 1) + (P.sprinting ? CAM.sprintFovAdd : 0);
   if (Math.abs(camera.fov - fovT) > 0.05) { camera.fov += (fovT - camera.fov) * Math.min(1, dt * 12); camera.updateProjectionMatrix(); }
-  lookDir.set(-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch));
+  recoilV *= Math.exp(-dt / CAM.recoilRecover);
+  const ap = clamp(pitch + recoilV, -CAM.pitchLimit, CAM.pitchLimit);            // aim pitch incl. view kick
+  lookDir.set(-Math.sin(yaw) * Math.cos(ap), Math.sin(ap), -Math.cos(yaw) * Math.cos(ap));
+  { const w = WEAPONS[slot], kind = edit ? 'edit' : mode === 'build' ? 'build' : slot;
+    if (w && mode === 'combat') { const sp = (w.spread + bloom + (Math.hypot(P.vx, P.vz) > 1 ? CONFIG.combat.moveSpreadAdd : 0)) * (aimingNow ? CONFIG.combat.adsSpreadMultiplier : 1) * (P.ground ? 1 : CONFIG.combat.airSpreadMultiplier);
+      $('#crosshair').style.setProperty('--gap', (4 + sp / Math.tan(camera.fov * Math.PI / 360) * innerHeight / 2).toFixed(1) + 'px'); }
+    void kind; }
   rightV.set(Math.cos(yaw), 0, -Math.sin(yaw));
   camLag *= Math.exp(-dt / CAM.landLagTime);
   const pivot = new THREE.Vector3(P.x, P.y + (Hcur < PL.height ? CAM.crouchPivotHeight : CAM.pivotHeight) - camLag, P.z);
@@ -1266,7 +1271,7 @@ function step(dt, draw = true) {
     camera.lookAt(P.x, P.y + 2, P.z); camera.rotation.order = 'YXZ'; pitch = clamp(pitch, -CAM.pitchLimit, CAM.pitchLimit);
   }
   shake = Math.max(0, shake - shake * CONFIG.fx.shakeDecay * dt);
-  if (locked) camera.rotation.set(pitch + rnd(-shake, shake), yaw + rnd(-shake, shake), 0);
+  if (locked) camera.rotation.set(ap + rnd(-shake, shake), yaw + rnd(-shake, shake), 0);
 
   // character
   const moving = Math.hypot(P.vx, P.vz) > 0.5;

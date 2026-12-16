@@ -65,6 +65,7 @@ export const CONFIG = {
     collisionPadding: 0.25,
     minDistance: 0.4,
     pitchLimit: 1.45,
+    recoilRecover: 0.11,      // view-kick recovery time constant (s)
     turnTime: 0.035,          // character turn smoothing (~0.1 s to 95%)
     adsTime: 0.15,            // time to zoom in/out
     springOut: 0.12,          // camera arm eases back out after a collision (snaps in instantly)
@@ -134,14 +135,14 @@ export const CONFIG = {
   gfx: {
     arenaRadius: 110,         // flat, buildable ground; hills start outside this
     sunDir: [0.45, 0.62, 0.35],
-    sunIntensity: 2.7, hemiIntensity: 0.45, envIntensity: 0.6,
+    sunIntensity: 3.0, hemiIntensity: 0.6, envIntensity: 0.7,
     fogColor: 0xd3e6f6, fogNear: 180, fogFar: 900,
     grassTile: 6, grassTint: 0xe2f2c6,
     treeCount: 190, rockCount: 120, bushCount: 240,
     grassMax: 70000, grassField: 72,
     csmFar: 180, aoIntensity: 0.9,
     bloomStrength: 0.32, bloomThreshold: 0.95,
-    gradeSaturation: 1.16, gradeContrast: 1.05, gradeWarmth: 0.035, vignette: 0.35,
+    gradeSaturation: 1.28, gradeContrast: 1.07, gradeWarmth: 0.04, vignette: 0.35,
   },
 
   audio: { master: 0.9, stepEvery: 2.2 },   // stepEvery: metres between footsteps
@@ -158,7 +159,7 @@ export const CONFIG = {
 // Graphics quality presets (Settings -> Graphics). shadows: off | basic | csm
 // -----------------------------------------------------------------------------
 CONFIG.presets = {
-  low:    { renderScale: 0.8, maxDpr: 1,    shadows: 'off',   shadowRes: 1024, cascades: 2, ao: false, bloom: false, smaa: false, grade: false, vignette: false, grass: 0,    post: false },
+  low:    { renderScale: 0.8, maxDpr: 1,    shadows: 'off',   shadowRes: 1024, cascades: 2, ao: false, bloom: false, smaa: false, grade: false, vignette: false, grass: 0.2,  post: false },
   medium: { renderScale: 1,   maxDpr: 1.25, shadows: 'basic', shadowRes: 2048, cascades: 2, ao: false, bloom: true,  smaa: true,  grade: true,  vignette: true,  grass: 0.35, post: true },
   high:   { renderScale: 1,   maxDpr: 1.5,  shadows: 'csm',   shadowRes: 2048, cascades: 2, ao: true,  bloom: true,  smaa: true,  grade: true,  vignette: true,  grass: 0.7,  post: true },
   epic:   { renderScale: 1,   maxDpr: 2,    shadows: 'csm',   shadowRes: 2048, cascades: 3, ao: true,  bloom: true,  smaa: true,  grade: true,  vignette: true,  grass: 1,    post: true },

@@ -114,7 +114,11 @@ export class World {
           float mudW = smoothstep(.58, .78, n) * mix(.35, 1., smoothstep(uArena - 20., uArena + 20., r));
           float rockW = clamp(smoothstep(.22, .45, slope) + smoothstep(70., 130., vWP.y), 0., 1.);
           vec3 mud = texture2D(tMud, vMapUv * .6).rgb, rock = texture2D(tRock, vMapUv * .35).rgb;
-          diffuseColor.rgb = mix(mix(diffuseColor.rgb * (.92 + n * .16), mud, mudW), rock * vec3(.95, .93, .9), rockW);`);
+          // stylize: remap the photo grass to a bright painted green ramp, keep its detail as value variation
+          float gl = dot(diffuseColor.rgb, vec3(.3, .59, .11));
+          vec3 paint = mix(vec3(.16, .42, .1), vec3(.52, .8, .26), smoothstep(.12, .55, gl)) * (.9 + n * .2);
+          vec3 grassC = mix(diffuseColor.rgb, paint, .72);
+          diffuseColor.rgb = mix(mix(grassC, mix(mud, vec3(.55, .42, .26), .4), mudW * .8), rock * vec3(.95, .93, .9), rockW);`);
     };
     const m = this.terrain = new THREE.Mesh(geo, mat); m.receiveShadow = true; this.scene.add(m); this.receivers.add(mat);
   }
@@ -214,7 +218,7 @@ export class World {
           vec4 mv = viewMatrix * vec4(wp.x + p.x, p.y, wp.y + p.z, 1.);
           vFog = -mv.z; gl_Position = projectionMatrix * mv; }`,
       fragmentShader: `uniform vec3 uFogColor; uniform float uFogNear; uniform float uFogFar; varying float vH; varying float vFog; varying float vShade;
-        void main(){ vec3 base = vec3(.22, .4, .1), tip = vec3(.66, .86, .34);
+        void main(){ vec3 base = vec3(.14, .38, .08), tip = vec3(.56, .86, .28);
           vec3 c = mix(base, tip, vH) * vShade * 1.05;
           c = mix(c, uFogColor, smoothstep(uFogNear, uFogFar, vFog));
           gl_FragColor = vec4(c, 1.);
